@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meetup Point Finder</title>
+<link rel="preconnect" href="https://unpkg.com">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 21s-6.5-5.5-6.5-11a6.5 6.5 0 1 1 13 0c0 5.5-6.5 11-6.5 11Z"/>
+        <circle cx="12" cy="10" r="2.4"/>
+      </svg>
+    </span>
+    <div class="brand-text">
+      <h1>Meetup Point Finder</h1>
+      <p>The fairest place for everyone to meet</p>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span id="account-pill" class="pill" hidden></span>
+    <button id="setup-open" class="ghost" type="button">Connection</button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="panel" aria-labelledby="who-heading">
+    <div class="panel-head">
+      <div>
+        <h2 id="who-heading">Who's coming?</h2>
+        <p class="muted">Add a postal code or address for each friend.</p>
+      </div>
+      <button id="clear-all" class="link-btn" type="button" hidden>Clear all</button>
+    </div>
+
+    <form id="add-form" class="add-row" autocomplete="off">
+      <input id="place-input" type="text" inputmode="text"
+             placeholder="238801, or Blk 1 Somerset Rd"
+             aria-label="Postal code or address">
+      <button class="secondary" type="submit">Add</button>
+    </form>
+    <p class="hint">Tip: you can paste several at once, separated by commas or new lines.</p>
+
+    <div class="chips-scroll">
+      <ol id="chips" class="chips" aria-live="polite"></ol>
+    </div>
+    <p id="chips-empty" class="empty-hint">Nobody added yet.</p>
+
+    <div id="preview" class="preview" hidden>
+      <span class="preview-dot" aria-hidden="true"></span>
+      <div class="preview-body">
+        <span class="preview-label">Centre of the group</span>
+        <code id="preview-coords" class="preview-coords">-</code>
+      </div>
+      <span id="preview-note" class="preview-note"></span>
+    </div>
+
+    <div class="field">
+      <span class="field-label">Travel mode</span>
+      <div class="segmented" role="group" aria-label="Travel mode">
+        <button type="button" data-mode="walk" class="is-active">Walk</button>
+        <button type="button" data-mode="cycle">Cycle</button>
+        <button type="button" data-mode="drive">Drive</button>
+      </div>
+    </div>
+
+    <button id="find" class="primary" type="button">
+      <span class="primary-label">Find the spot</span>
+      <span class="spinner" aria-hidden="true"></span>
+    </button>
+
+    <p id="error" class="error" role="alert" hidden></p>
+  </section>
+
+  <section class="panel panel-result">
+    <div class="map-wrap">
+      <div id="map" class="map"></div>
+      <div id="map-empty" class="map-empty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="7" r="2.4"/>
+          <circle cx="12" cy="18" r="2.4"/>
+          <path d="M8.2 6.6 15.6 7M7.1 8.1l3.6 7.6M16.7 9.1l-3.3 6.7"/>
+        </svg>
+        <p>Add at least two places, then find the spot.</p>
+      </div>
+    </div>
+
+    <div id="result" class="result" aria-live="polite">
+      <div class="result-empty">
+        <h2>Where should we meet?</h2>
+        <p class="muted">
+          We compute the point that minimises everyone's total travel, snap it to a
+          real address, then show each friend's route.
+        </p>
+        <ul class="steps">
+          <li><span>1</span> Add each friend's postal code</li>
+          <li><span>2</span> Press <em>Find the spot</em></li>
+          <li><span>3</span> Share the address with the group</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="setup-dialog" class="dialog">
+  <form id="setup-form" method="dialog">
+    <h2>Connect to OneMap</h2>
+    <p class="muted">
+      OneMap supplies the maps and routes. Paste an access token, or use your
+      OneMap account. It is saved on this computer only.
+    </p>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab is-active" data-tab="token" role="tab">Access token</button>
+      <button type="button" class="tab" data-tab="login" role="tab">Email &amp; password</button>
+    </div>
+
+    <div class="tab-panel" data-panel="token">
+      <label for="token-input">Access token</label>
+      <textarea id="token-input" rows="3" spellcheck="false"
+                placeholder="Paste the token from onemap.gov.sg/apidocs"></textarea>
+      <p class="hint">
+        Log in at <a href="https://www.onemap.gov.sg/apidocs/" target="_blank" rel="noreferrer">onemap.gov.sg/apidocs</a>
+        and copy the access token. Tokens last about 3 days.
+      </p>
+    </div>
+
+    <div class="tab-panel" data-panel="login" hidden>
+      <label for="email-input">OneMap email</label>
+      <input id="email-input" type="email" autocomplete="username" placeholder="you@example.com">
+      <label for="password-input" class="stacked">Password</label>
+      <input id="password-input" type="password" autocomplete="current-password" placeholder="Password">
+      <p class="hint">The app logs in once and reuses the token it receives.</p>
+    </div>
+
+    <p id="setup-error" class="error" role="alert" hidden></p>
+
+    <p id="setup-managed" class="hint" hidden>
+      This server is configured by its hosting platform, so the token cannot be typed
+      here. Set <code>ONEMAP_TOKEN</code> in your host's environment variables (for
+      example in Coolify) and redeploy.
+    </p>
+
+    <div class="dialog-actions">
+      <button type="button" class="ghost" id="setup-cancel">Cancel</button>
+      <button type="submit" class="primary small">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
